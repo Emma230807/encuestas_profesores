@@ -3,6 +3,7 @@ from flask import render_template
 app = Flask(__name__)
 import mssql_python
 from datetime import date, time
+from flask import redirect, url_for
 cadenaConexion=(
     "Server=localhost;"
     "Database=BD_Encuestas;"
@@ -118,6 +119,16 @@ def gestionMaterias():
     cursor.close()
     conexion.close()
     return render_template("Materia/gestionMaterias.html",materias=materias)
+
+@app.route("/seap/actualizarMateria")
+def actualizarMateria():
+    cveMat=request.form.get('cveMat')
+    nomMat=request.form.get('nomMateria')
+    conexion=get_conexion()
+    cursor=conexion.cursor()
+    cursor.execute("Update Materia set(nomMat=?)")
+
+
 
 #---------------Asignacion
 @app.route("/seap/agregarAsignacion")

@@ -166,3 +166,20 @@ caption{
     font-weight: bold;
     margin-bottom: 10px;
 }
+.crud button[hidden] {
+    display: none !important;
+}
+.crud td form {
+    display: inline-block;
+    background-color: transparent;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+}
+.crud input[readonly] {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    font-size: inherit;
+}

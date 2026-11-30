@@ -26,21 +26,44 @@
                         {{ mat[0] }}
                     </td>
                     <td>
-                       {{ mat[1] }}
+                       <input type="text" name="nomMateria"
+                       value="{{ mat[1] }}"
+                       form="formMateria{{ mat[0] }}"
+                       class="nomMateria"
+                       readonly
+                       required>
                     </td>
                     <td>
-                        <button type="button" onclick="editarMateria(this)">
-                            Editar
-                        </button>
+                        <form id="formMateria{{ mat[0] }}"
+                        action="/seap/actualizarMateria"
+                        method="POST">
+                            <input type="hidden" name="cveMat"
+                            value="{{ mat[0] }}">
+                            <button type="submit" class="btnGuardar" hidden>Guardar</button>
+                             <button type="button" onclick="editarMateria(this)" class="btnEditar">
+                                Editar
+                            </button>
 
-                        <button type="button" onclick="eliminarMateria(this)">
-                            Eliminar
-                        </button>
+                            <button type="button" class="btnCancelar"
+                            onclick="cancelarMateria(this)" hidden>
+                                Cancelar
+                             </button>
+                        </form>
+
+                        <form action="/seap/eliminarMateria" method="POST"
+                        onsubmit="return confirm('¿Desea eliminar el registro?')">
+                            <input type="hidden" name="cveMat"
+                            value="{{ mat[0] }}">
+                            <button type="submit">Eliminar</button>
+
+                        </form>
+                       
                     </td>
                 </tr>
                 {% endfor %}  
             </tbody>
         </table>
     </div>
+    <script src="{{ url_for('static', filename='Scripts/materias.js') }}"></script>
 </body>
 </html>

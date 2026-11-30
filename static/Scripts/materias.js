@@ -23,3 +23,22 @@ function Validacion(event) {
     alert("Datos validados correctamente.");
     document.getElementById("materiaFormulario").reset();
 }
+function editarMateria(boton){
+    let fila= boton.closest("tr");
+    let input= fila.querySelector(".nomMateria");
+    input.dataset.original= input.value;
+    input.readOnly=false;
+
+    boton.hidden=true; 
+    fila.querySelector(".btnGuardar").hidden= false; 
+    fila.querySelector(".btnCancelar").hidden= false; 
+}
+function cancelarMateria(boton){
+    let fila= boton.closest("tr");
+    let input= fila.querySelector(".nomMateria");
+    input.value=input.dataset.original;
+    input.readOnly=true;
+    fila.querySelector(".btnGuardar").hidden= true; 
+    fila.querySelector(".btnEditar").hidden= false;
+    boton.hidden=true;  
+}
