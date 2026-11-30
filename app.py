@@ -441,10 +441,14 @@ def validarSesion():
 
     sesion = cursor.fetchone()
 
+    mensaje = ""
+
     if sesion:
         cursor.close()
         conexion.close()
         return redirect(url_for('responderEncuesta'))
+    else:
+        mensaje = "No hay una sesión activa para este grupo"
 
     cursor.execute('Select * From Grupos')
     grupos = cursor.fetchall()
@@ -452,6 +456,4 @@ def validarSesion():
     cursor.close()
     conexion.close()
 
-    return render_template("Encuesta/acceso.html",
-                           grupos=grupos,
-                           mensaje="No hay una sesión activa para este grupo")
+    return render_template("Encuesta/acceso.html",grupos=grupos,mensaje= mensaje)
