@@ -7,26 +7,63 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='Estilos/estilos.css') }}">
 </head>
 <body>
+     {% if mensaje %}
+            <script>
+                alert("{{mensaje}}")
+            </script>
+    {% endif %}  
     <div class="crud">
         <table>
-            <h1>Grupos</h1>
+            <caption>Grupos registrados</caption>
             <thead>
                 <tr>
-                    <th>Grupo</th>
-                    <th>Num Alumnos</th>
+                    <th scope="col">Clave grupo</th>
+                    <th scope="col">Numero de alumnos</th>
+                    <th scope="col">Acciones</th>
                 </tr>
             </thead>
-            <tbody>
-             {% for grupo in grupos %}
+            <tbody id="tablaGrupos">
+                {% for grupo in grupos %}
                 <tr>
-                    <td>{{ grupo[0] }}</td>
-                    <td>{{ grupo[1] }}</td>
+                    <td>
+                        {{ grupo[0] }}
+                    </td>
+                    <td>
+                        <input type="number" name="numAlu"
+                        value="{{ grupo[1] }}"
+                        form="formGrupo{{ grupo[0] }}"
+                        class="grupo"
+                        readonly
+                        min="1"
+                        max="99"
+                        required>
+                    </td>
+                    <td>
+                        <form id="formGrupo{{ grupo[0] }}"
+                        action="/seap/actualizarGrupo"
+                        method="POST">
+                        <input type="hidden" name="cveGru"
+                        value="{{ grupo[0] }}">
+                        <button type="submit" class="btnGuardar" hidden>Guardar</button>
+                        <button type="button" onclick="editarGrupo(this)" class="btnEditar">Editar</button>
+                        <button type="button" class="btnCancelar" onclick="cancelarGrupo(this)" hidden>Cancelar</button>
+                        </form>
+
+                        <form action="/seap/eliminarGrupo" method="POST"
+                        onsubmit="return confirm('¿Desea eliminar el grupo?')">
+                        <input type="hidden" name="cveGru"
+                        value="{{ grupo[0] }}">
+                        <button type="submit">Eliminar</button>
+
+                        </form>
+                    </td>
                 </tr>
-              {% endfor %}  
+                {% endfor %}
             </tbody>
         </table>
-        <button>Editar</button>
-        <button>Eliminar</button>
+
+           
     </div>
+    <script src="{{ url_for('static', filename='Scripts/grupo.js') }}"></script>
 </body>
 </html>

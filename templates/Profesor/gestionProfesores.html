@@ -1,34 +1,75 @@
 <!DOCTYPE html>
 <html lang='es'>
+
 <head>
     <meta charset='utf-8'>
     <meta name='viewport' content='width=device-width, initial-scale=1'>
     <title>Gestion de Profesores</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='Estilos/estilos.css') }}">
 </head>
+
 <body>
+    {% if mensaje %}
+    <script>
+        alert("{{mensaje}}")
+    </script>
+    {% endif %}
     <div class="crud">
         <table>
-            <h1>Profesores</h1>
+            <caption>Profesores registrados</caption>
             <thead>
                 <tr>
-                    <th>Clave Profesor</th>
-                    <th>Nombre Completo</th>
-                    <th>Correo</th>
+                    <th scope="col">Clave Profesor</th>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Apellido Paterno</th>
+                    <th scope="col">Apellido Materno</th>
+                    <th scope="col">Correo</th>
+                    <th scope="col">Acciones</th>
                 </tr>
             </thead>
-            <tbody>
-             {% for profesor in profesores %}
+            <tbody id="tablaProfesores">
+                {% for pro in profesores %}
                 <tr>
-                    <td>{{ profesor[0] }}</td>
-                    <td>{{ profesor[1] }}</td>
-                    <td>{{ profesor[2] }}</td>
+                    <td>
+                        {{ pro[0] }}
+                    </td>
+                    <td>
+                        <input type="text" name="nomPro" value="{{ pro[1] }}" form="formPro{{ pro[0] }}"
+                            class="profesor" readonly pattern="[A-Z][a-z]+( [A-Z][a-z]+)*" required>
+                    </td>
+                    <td>
+                        <input type="text" name="apPaterno" value="{{ pro[2] }}" form="formPro{{ pro[0] }}"
+                            class="profesor" readonly pattern="[A-Z]{1}[a-z]+" required>
+                    </td>
+                    <td>
+                        <input type="text" name="apMaterno" value="{{ pro[3] }}" form="formPro{{ pro[0] }}"
+                            class="profesor" readonly pattern="[A-Z]{1}[a-z]+" required>
+                    </td>
+                    <td>
+                        <input type="email" name="correo" value="{{ pro[4] }}" form="formPro{{ pro[0] }}"
+                            class="profesor" readonly  required>
+                    </td>
+                    <td>
+                        <form id="formPro{{ pro[0] }}" action="/seap/actualizarPro" method="POST">
+                            <input type="hidden" name="cvePro" value="{{ pro[0] }}">
+                            <button type="submit" class="btnGuardar" hidden>Guardar</button>
+                            <button type="button" onclick="editarProfesor(this)" class="btnEditar">Editar</button>
+                            <button type="button" class="btnCancelar" onclick="cancelarProfesor(this)"
+                                hidden>Cancelar</button>
+                        </form>
+
+                        <form action="/seap/eliminarPro" method="POST"
+                            onsubmit="return confirm('¿Desea eliminar el profesor?')">
+                            <input type="hidden" name="cvePro" value="{{ pro[0] }}">
+                            <button type="submit">Eliminar</button>
+                        </form>
+                    </td>
                 </tr>
-              {% endfor %}  
+                {% endfor %}
             </tbody>
         </table>
-        <button>Editar</button>
-        <button>Eliminar</button>
     </div>
+    <script src="{{ url_for('static', filename='Scripts/profesores.js') }}"></script>
 </body>
+
 </html>

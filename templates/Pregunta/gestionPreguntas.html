@@ -1,12 +1,19 @@
 <!DOCTYPE html>
 <html lang='es'>
+
 <head>
     <meta charset='utf-8'>
     <meta name='viewport' content='width=device-width, initial-scale=1'>
     <title>Gestion de Preguntas</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='Estilos/estilos.css') }}">
 </head>
+
 <body>
+    {% if mensaje %}
+    <script>
+        alert("{{mensaje}}")
+    </script>
+    {% endif %}
     <div class="crud">
         <table>
             <caption>Preguntas registradas</caption>
@@ -20,29 +27,38 @@
             </thead>
 
             <tbody id="tablaPre">
-                 {% for pre in preguntas%}
+                {% for pre in preguntas%}
                 <tr>
                     <td>
                         {{ pre[0] }}
                     </td>
                     <td>
-                       {{ pre[1] }}
+                        <input type="text" name="pregunta" value="{{ pre[1] }}" form="formPregunta{{ pre[0] }}"
+                            class="pregunta" readonly required>
                     </td>
                     <td>
-                        <button type="button" onclick="editarMateria(this)">
-                            Editar
-                        </button>
+                        <form id="formPregunta{{ pre[0] }}" action="/seap/actualizarPre" method="POST">
+                            <input type="hidden" name="cvePre" value="{{ pre[0] }}">
+                            <button type="submit" class="btnGuardar" hidden>Guardar</button>
+                            <button type="button" onclick="editarPre(this)" class="btnEditar">Editar</button>
+                            <button type="button" class="btnCancelar" onclick="cancelarPre(this)"
+                                hidden>Cancelar</button>
+                        </form>
 
-                        <button type="button" onclick="eliminarMateria(this)">
-                            Eliminar
-                        </button>
+                        <form action="/seap/eliminarPre" method="POST"
+                            onsubmit="return confirm('¿Desea eliminar el registro?')">
+                            <input type="hidden" name="cvePre" value="{{ pre[0] }}">
+                            <button type="submit">Eliminar</button>
+
+                        </form>
                     </td>
                 </tr>
-                {% endfor %}  
+                {% endfor %}
             </tbody>
         </table>
     </div>
 
-  
+    <script src="{{ url_for('static', filename='Scripts/preguntas.js') }}"></script>
 </body>
+
 </html>

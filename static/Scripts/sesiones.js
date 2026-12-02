@@ -39,3 +39,44 @@ function validarSesion(event) {
 
     formulario.reset();
 }
+function editarSesion(boton){
+    let fila = boton.closest("tr");
+    let inputs = fila.querySelectorAll(".sesiones");
+    let select = fila.querySelector(".grupoSesion");
+
+    // Guardar los valores originales y habilitar los inputs
+    for(let i = 0; i < inputs.length; i++){
+        inputs[i].dataset.original = inputs[i].value;
+        inputs[i].readOnly = false;
+    }
+
+    // Guardar el grupo original y habilitar el select
+    select.dataset.original = select.value;
+    select.disabled = false;
+
+    // Ocultar Editar y mostrar Guardar y Cancelar
+    boton.hidden = true;
+    fila.querySelector(".btnGuardar").hidden = false;
+    fila.querySelector(".btnCancelar").hidden = false;
+}
+
+function cancelarSesion(boton){
+    let fila = boton.closest("tr");
+    let inputs = fila.querySelectorAll(".sesiones");
+    let select = fila.querySelector(".grupoSesion");
+
+    // Recuperar los valores originales y bloquear los inputs
+    for(let i = 0; i < inputs.length; i++){
+        inputs[i].value = inputs[i].dataset.original;
+        inputs[i].readOnly = true;
+    }
+
+    // Recuperar el grupo original y bloquear el select
+    select.value = select.dataset.original;
+    select.disabled = true;
+
+    // Ocultar Guardar y Cancelar y mostrar Editar
+    fila.querySelector(".btnGuardar").hidden = true;
+    fila.querySelector(".btnEditar").hidden = false;
+    boton.hidden = true;
+}

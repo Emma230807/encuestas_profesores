@@ -46,3 +46,29 @@ function validarProfesor(event) {
 
     formulario.reset();
 }
+function editarProfesor(boton){
+    let fila = boton.closest("tr");
+    let inputs = fila.querySelectorAll(".profesor");
+
+    for(let i = 0; i < inputs.length; i++){
+        inputs[i].dataset.original = inputs[i].value;
+        inputs[i].readOnly = false;
+    }
+
+    boton.hidden = true;
+    fila.querySelector(".btnGuardar").hidden = false;
+    fila.querySelector(".btnCancelar").hidden = false;
+}
+function cancelarProfesor(boton){
+    let fila = boton.closest("tr");
+    let inputs = fila.querySelectorAll(".profesor");
+
+    for(let i = 0; i < inputs.length; i++){
+        inputs[i].value = inputs[i].dataset.original;
+        inputs[i].readOnly = true;
+    }
+
+    fila.querySelector(".btnGuardar").hidden = true;
+    fila.querySelector(".btnEditar").hidden = false;
+    boton.hidden = true;
+}

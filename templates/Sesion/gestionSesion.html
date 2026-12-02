@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang='es'>
+
 <head>
     <meta charset='utf-8'>
     <meta name='viewport' content='width=device-width, initial-scale=1'>
     <title>Gestion de Sesiones</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='Estilos/estilos.css') }}">
 </head>
+
 <body>
     <div class="crud">
         <table>
@@ -23,39 +25,69 @@
             </thead>
 
             <tbody id="tablaSesiones">
-                 {% for sesion in sesiones %}
+                {% for sesion in sesiones %}
                 <tr>
                     <td>
                         {{ sesion[0] }}
                     </td>
                     <td>
-                       {{ sesion[1] }}
-                    </td>
-                    <td>
-                       {{ sesion[2] }}
-                    </td>
-                    <td>
-                       {{ sesion[3] }}
+                        <select name="grupo" form="formSesiones{{ sesion[0] }}" class="grupoSesion" disabled required>
 
-                    </td>
-                    <td>
-                       {{ sesion[4] }}
-                    </td>
-                    <td>
-                        <button type="button" onclick="editarMateria(this)">
-                            Editar
-                        </button>
+                            {% for grupo in grupos %}
+                            <option value="{{ grupo[0] }}" {% if grupo[0]==sesion[1] %} selected {% endif %}>
+                                {{ grupo[0] }}
+                            </option>
+                            {% endfor %}
 
-                        <button type="button" onclick="eliminarMateria(this)">
-                            Eliminar
-                        </button>
+                        </select>
+                    </td>
+                    <td>
+                        <input type="date" name="fecha" 
+                        value="{{ sesion[2] }}"
+                        form="formSesiones{{ sesion[0] }}"
+                        class="sesiones"
+                        readonly
+                        required>
+                    </td>
+                    <td>
+                        <input type="time" name="horaInicio" 
+                        value="{{ sesion[3] }}"
+                        form="formSesiones{{ sesion[0] }}"
+                        class="sesiones"
+                        readonly
+                        required>
+                    </td>
+
+                    <td>
+                        <input type="time" name="horaFin" 
+                        value="{{ sesion[4] }}"
+                        form="formSesiones{{ sesion[0] }}"
+                        class="sesiones"
+                        readonly
+                        required>
+                    </td>
+                    <td>
+                        <form  id="formSesiones{{ sesion[0] }}" action="/seap/actualizarRegistro"
+                        method="POST">
+                        <input type="hidden" name="cveSesion" value="{{ sesion[0] }}">
+                        <button type="submit" class="btnGuardar" hidden>Guardar</button>
+                        <button type="button" onclick="editarSesion(this)" class="btnEditar">Editar</button>
+                        <button type="button" class="btnCancelar" onclick="cancelarSesion(this)" hidden>Cancelar</button>
+
+                        </form>
+                        <form action="/seap/eliminarSesion" method="POST"
+                        onsubmit="return confirm('¿Desea eliminar la sesion?')">
+                        <input type="hidden" name="cveSesion" value="{{ sesion[0] }}">
+                        <button type="submit">Eliminar</button>
+                    </form>
                     </td>
                 </tr>
-                {% endfor %}  
+                {% endfor %}
             </tbody>
         </table>
     </div>
 
-  
+<script src="{{ url_for('static', filename='Scripts/sesiones.js') }}"></script>
 </body>
+
 </html>
