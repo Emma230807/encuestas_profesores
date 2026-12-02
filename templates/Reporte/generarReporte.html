@@ -9,47 +9,43 @@
 </head>
 
 <body>
-
     <h1>Reporte de evaluación</h1>
 
-    <form id="reporteFormulario" onsubmit="generarReporte(event)">
+    <form id="reporteFormulario" method="get" action="{{ url_for('reportePDF') }}" target="_blank">
 
         <label for="grupo">Grupo:</label><br><br>
-        <select id="grupo" required>
+        <select id="grupo" name="grupo" required>
             <option value="">Seleccione un grupo</option>
+            {% for g in grupos %}
+            <option value="{{ g[0] }}">{{ g[0] }}</option>
+            {% endfor %}
         </select>
         <br><br>
 
         <label for="profesor">Profesor:</label><br><br>
-        <select id="profesor" required>
+        <select id="profesor" name="profesor" required>
             <option value="">Seleccione un profesor</option>
+            {% for p in profesores %}
+            <option value="{{ p[0] }}">{{ p[1] }}</option>
+            {% endfor %}
         </select>
         <br><br>
 
         <label for="materia">Materia:</label><br><br>
-        <select id="materia" required>
+        <select id="materia" name="materia" required>
             <option value="">Seleccione una materia</option>
+            {% for m in materias %}
+            <option value="{{ m[0] }}">{{ m[1] }}</option>
+            {% endfor %}
         </select>
         <br><br>
 
         <button type="submit">Generar reporte</button>
-
     </form>
 
     <hr>
 
-    <div id="resultado"></div>
-    <button onclick="nose()">Enviar al profesor</button>
-
-
-    <script src="../Scripts/reportes.js"></script>
-
-    <script>
-        function nose() {
-            alert("Esto se implemnetara cuando se genere el reporte")
-        }
-    </script>
-
+    <button type="button" onclick="alert('Se implementará cuando se conecte el envío por correo')">Enviar al profesor</button>
 </body>
 
 </html>
