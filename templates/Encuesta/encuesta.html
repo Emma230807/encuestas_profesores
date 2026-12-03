@@ -10,46 +10,58 @@
 
 <body>
     <h1>Encuesta</h1>
-    <form onsubmit="guardar(event)" method="post">
+    {% if mensaje %}
+    <div id="alerta" data-mensaje="{{ mensaje }}"></div>
+
+    <script>
+        alert(document.getElementById("alerta").dataset.mensaje);
+    </script>
+    {% endif %}
+    {% if asignasiones %}
+    <form action="{{ url_for('guardarRespuestas') }}" method="post">
 
         <label>{{grupo}}-{{numSesion}}</label>
 
         <input type="text" name="grupo" id="grupo" readonly value="{% if grupo %}{{grupo}}{% endif %}">
 
-        <select name="maestro" id="maestro">
+        <select name="maestro" id="maestro" onchange="cargarMaterias()" required>
             <option value="">Seleccione un Profesor</option>
-            {% for p in asignasiones %}
-                <option value="{{p.cvePro}}">{{p.nombreCompleto}}</option>
-            {% endfor%}
+
+            {% for p in asignasiones | unique(attribute='cvePro') %}
+            <option value="{{p.cvePro}}">{{p.nombreCompleto}}</option>
+            {% endfor %}
         </select>
 
-        <select name="materia" id="materia">
+        <select name="materia" id="materia" required>
             <option value="">Seleccione una materia</option>
+
             {% for m in asignasiones %}
-                <option value="{{m.cveMat}}">{{m.nomMat}}</option>
-            {% endfor%}
+            <option value="{{m.cveAsignacion}}" data-profesor="{{m.cvePro}}" hidden disabled>
+                {{m.nomMat}}
+            </option>
+            {% endfor %}
         </select>
 
         <br>
         <br>
 
         <div id="listaPreguntas">
-            
-            {% for p in preguntas %}
-                <div>
-                    <label>{{p.pregunta}}</label>
-                    <br><br>
 
-                    <div class="opciones">
-                        <label><input type="radio" name="p{{p.cvePre}}" value="5" required>5</label>
-                        <label><input type="radio" name="p{{p.cvePre}}" value="6">6</label>
-                        <label><input type="radio" name="p{{p.cvePre}}" value="7">7</label>
-                        <label><input type="radio" name="p{{p.cvePre}}" value="8">8</label>
-                        <label><input type="radio" name="p{{p.cvePre}}" value="9">9</label>
-                        <label><input type="radio" name="p{{p.cvePre}}" value="10">10</label>
-                    </div>
-                    <br>
+            {% for p in preguntas %}
+            <div>
+                <label>{{p.pregunta}}</label>
+                <br><br>
+
+                <div class="opciones">
+                    <label><input type="radio" name="p{{p.cvePre}}" value="5" required>5</label>
+                    <label><input type="radio" name="p{{p.cvePre}}" value="6">6</label>
+                    <label><input type="radio" name="p{{p.cvePre}}" value="7">7</label>
+                    <label><input type="radio" name="p{{p.cvePre}}" value="8">8</label>
+                    <label><input type="radio" name="p{{p.cvePre}}" value="9">9</label>
+                    <label><input type="radio" name="p{{p.cvePre}}" value="10">10</label>
                 </div>
+                <br>
+            </div>
             {% endfor%}
 
         </div>
@@ -66,6 +78,26 @@
 
         <script>
 
+            function cargarMaterias() {
+                const profesor = document.getElementById("maestro").value;
+                const materia = document.getElementById("materia");
+
+                materia.selectedIndex = 0;
+
+                for (let i = 1; i < materia.options.length; i++) {
+
+                    const opcion = materia.options[i];
+
+                    if (opcion.dataset.profesor === profesor) {
+                        opcion.hidden = false;
+                        opcion.disabled = false;
+                    } else {
+                        opcion.hidden = true;
+                        opcion.disabled = true;
+                    }
+                }
+            }
+
             function guardar(event) {
                 event.preventDefault();
 
@@ -76,7 +108,7 @@
                 }
 
                 const promedio = suma / preguntas.length;
-                 alert("Evaluación enviada correctamente.");
+                alert("Evaluación enviada correctamente.");
 
                 const selectMaestro = document.getElementById("maestro");
                 const nuevoIndice = selectMaestro.selectedIndex + 1;
@@ -100,6 +132,14 @@
         </script>
 
     </form>
+    {% else %}
+
+    <h2>Encuesta finalizada</h2>
+
+    <h2>Has evaluado todas tus asignaciones.</h2>
+    <h2>Gracias por tu participación.</h2>
+
+    {% endif %}
 </body>
 
 </html>
