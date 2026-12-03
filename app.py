@@ -1,6 +1,9 @@
-from flask import Flask, request, redirect, url_for
+from flask import Flask, request, redirect, url_for, session
 from flask import render_template
 app = Flask(__name__)
+
+app.secret_key = "clave_encuestas"
+
 import mssql_python
 from datetime import date, time
 from flask import redirect, url_for
@@ -260,9 +263,20 @@ def guardarAsig():
     grupos=cursor.fetchall()
     cursor.execute("Select * from Materia")
     materias=cursor.fetchall()
-    cursor.execute("Insert into Asigna(cveGru,cveMat,cvePro) values(?,?,?)",(cveGru,cveMat,cvePro,))
-    conexion.commit()
-    mensaje="Datos guardados correctamente"
+
+
+    try:
+        cursor.execute("INSERT INTO Asigna(cveGru,cveMat,cvePro) VALUES(?,?,?)",(cveGru, cveMat, cvePro))
+        conexion.commit()
+        mensaje="Datos guardados correctamente"
+    except Exception as e:
+        conexion.rollback()
+        
+        if "UQ_Asigna" in str(e):
+            mensaje = "La asignación ya existe"
+        else:
+            print(e)
+
     cursor.close()
     conexion.close()
     return render_template("Asignacion/agregarAsignacion.html",mensaje=mensaje,profesores=profesores,grupos=grupos,materias=materias)
@@ -599,19 +613,33 @@ def encuesta():
 
     cursor.close()
     conexion.close()
-    return render_template("Encuesta/acceso.html", grupos = grupos)
+
+    mensaje = request.args.get('mensaje')
+
+
+    return render_template("Encuesta/acceso.html", grupos = grupos, mensaje= mensaje)
 
 @app.route("/responderEncuesta", methods = ['GET','POST'])
 def responderEncuesta():
     conexion = get_conexion()
     cursor = conexion.cursor()
-    cursor.execute("select  a.cveAsignacion, CONCAT(p.nomPro,' ',p.apPaterno,' ',p.apMaterno,' ') as nombreCompleto , a.cveGru, m.nomMat, p.cvePro from Asigna as a inner join Profesor as p on a.cvePro=p.cvePro inner join Materia as m on a.cveMat=m.cveMat where cveGru = 'GTID243'")
-    asignasiones = cursor.fetchall()
+    grupo = session.get('grupo')
+
+    if grupo and session.get('alumno'):
+        
+        cursor.execute("SELECT a.cveAsignacion, CONCAT(p.nomPro, ' ', p.apPaterno, ' ', p.apMaterno) AS nombreCompleto, a.cveGru, m.nomMat, m.cveMat, p.cvePro FROM Asigna AS a INNER JOIN Profesor AS p ON a.cvePro = p.cvePro INNER JOIN Materia AS m ON a.cveMat = m.cveMat LEFT JOIN Evaluacion AS e ON a.cveAsignacion = e.cveAsignacion AND e.cveAlumno = ? WHERE a.cveGru = ? AND e.cveEvaluacion IS NULL;",(session['alumno'],grupo,))
+        asignasiones = cursor.fetchall()
+
+        cursor.execute("select * from Pregunta")
+        preguntas = cursor.fetchall()
+
+        cursor.close()
+        conexion.close()
+        return render_template( "Encuesta/encuesta.html", asignasiones=asignasiones, grupo=session['grupo'], numSesion=session['numSesion'],preguntas = preguntas)
 
     cursor.close()
     conexion.close()
-
-    return render_template("Encuesta/encuesta.html", asignasiones = asignasiones)
+    return redirect(url_for('encuesta', mensaje="Acceso denegado"))
 
 @app.route("/validarSesion", methods=['POST'])
 def validarSesion():
@@ -628,14 +656,28 @@ def validarSesion():
         And horaFin > Cast(GetDate() As Time)
     """, (cveGru,))
 
-    sesion = cursor.fetchone()
+    sesion = cursor.fetchall()
 
-    mensaje = ""
+    
 
     if sesion:
+        fechaRegistro = date.today()
+
+        cursor.execute("INSERT INTO Alumno (fechaRegistro, cveGru) OUTPUT INSERTED.cveAlumno VALUES (?, ?)", (fechaRegistro, cveGru))
+
+        session['alumno'] = cursor.fetchone()[0]
+        session['grupo'] = cveGru
+
+        cursor.execute("SELECT COUNT(cveAlumno) FROM Alumno WHERE cveGru = ?", (cveGru,))
+
+        session['numSesion'] = cursor.fetchone()[0]
+
+        conexion.commit()
         cursor.close()
         conexion.close()
+
         return redirect(url_for('responderEncuesta'))
+    
     else:
         mensaje = "No hay una sesión activa para este grupo"
 
@@ -645,4 +687,4 @@ def validarSesion():
     cursor.close()
     conexion.close()
 
-    return render_template("Encuesta/acceso.html",grupos=grupos,mensaje= mensaje)
+    return render_template("Encuesta/acceso.html",grupos=grupos,mensaje= mensaje)   
