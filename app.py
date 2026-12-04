@@ -1,6 +1,9 @@
-from flask import Flask, request, redirect, url_for,flash
+from flask import Flask, request, redirect, url_for,flash,session
 from flask import render_template
 app = Flask(__name__)
+
+app.secret_key = "clave_encuestas"
+
 import mssql_python
 from datetime import date, time
 from flask import redirect, url_for
@@ -328,9 +331,20 @@ def guardarAsig():
     grupos=cursor.fetchall()
     cursor.execute("Select * from Materia")
     materias=cursor.fetchall()
-    cursor.execute("Insert into Asigna(cveGru,cveMat,cvePro) values(?,?,?)",(cveGru,cveMat,cvePro,))
-    conexion.commit()
-    mensaje="Datos guardados correctamente"
+
+
+    try:
+        cursor.execute("INSERT INTO Asigna(cveGru,cveMat,cvePro) VALUES(?,?,?)",(cveGru, cveMat, cvePro))
+        conexion.commit()
+        mensaje="Datos guardados correctamente"
+    except Exception as e:
+        conexion.rollback()
+        
+        if "UQ_Asigna" in str(e):
+            mensaje = "La asignación ya existe"
+        else:
+            print(e)
+
     cursor.close()
     conexion.close()
     return render_template("Asignacion/agregarAsignacion.html",mensaje=mensaje,profesores=profesores,grupos=grupos,materias=materias)
@@ -743,19 +757,43 @@ def encuesta():
 
     cursor.close()
     conexion.close()
-    return render_template("Encuesta/acceso.html", grupos = grupos)
+
+    mensaje = request.args.get('mensaje')
+
+
+    return render_template("Encuesta/acceso.html", grupos = grupos, mensaje= mensaje)
 
 @app.route("/responderEncuesta", methods = ['GET','POST'])
 def responderEncuesta():
     conexion = get_conexion()
     cursor = conexion.cursor()
-    cursor.execute("select  a.cveAsignacion, CONCAT(p.nomPro,' ',p.apPaterno,' ',p.apMaterno,' ') as nombreCompleto , a.cveGru, m.nomMat, p.cvePro from Asigna as a inner join Profesor as p on a.cvePro=p.cvePro inner join Materia as m on a.cveMat=m.cveMat where cveGru = 'GTID243'")
-    asignasiones = cursor.fetchall()
+    grupo = session.get('grupo')
+
+    if grupo and session.get('alumno'):
+        
+        cursor.execute("SELECT a.cveAsignacion, CONCAT(p.nomPro, ' ', p.apPaterno, ' ', p.apMaterno) AS nombreCompleto, a.cveGru, m.nomMat, m.cveMat, p.cvePro FROM Asigna AS a INNER JOIN Profesor AS p ON a.cvePro = p.cvePro INNER JOIN Materia AS m ON a.cveMat = m.cveMat LEFT JOIN Evaluacion AS e ON a.cveAsignacion = e.cveAsignacion AND e.cveAlumno = ? WHERE a.cveGru = ? AND e.cveEvaluacion IS NULL;",(session['alumno'],grupo,))
+        asignasiones = cursor.fetchall()
+        if not asignasiones:
+            cursor.close()
+            conexion.close()
+
+            session.clear()
+
+            return render_template(
+                "Encuesta/encuesta.html",
+                asignasiones=[]
+            )
+        mensaje = request.args.get('mensaje')
+        cursor.execute("select * from Pregunta")
+        preguntas = cursor.fetchall()
+
+        cursor.close()
+        conexion.close()
+        return render_template( "Encuesta/encuesta.html", asignasiones=asignasiones, grupo=session['grupo'], numSesion=session['numSesion'],preguntas = preguntas, mensaje=mensaje)
 
     cursor.close()
     conexion.close()
-
-    return render_template("Encuesta/encuesta.html", asignasiones = asignasiones)
+    return redirect(url_for('encuesta', mensaje="Acceso denegado"))
 
 @app.route("/validarSesion", methods=['POST'])
 def validarSesion():
@@ -765,21 +803,36 @@ def validarSesion():
     cveGru = request.form.get('grupo')
 
     cursor.execute("""
-        Select * From Sesiones
-        Where cveGru = ?
-        And fecha = Cast(GetDate() As Date)
-        And horaInicio <= Cast(GetDate() As Time)
-        And horaFin > Cast(GetDate() As Time)
+        SELECT cveSesion FROM Sesiones
+        WHERE cveGru = ?
+        AND fecha = CAST(GETDATE() AS DATE)
+        AND horaInicio <= CAST(GETDATE() AS TIME)
+        AND horaFin > CAST(GETDATE() AS TIME)
+        ORDER BY horaInicio DESC, cveSesion DESC
     """, (cveGru,))
 
     sesion = cursor.fetchone()
-
-    mensaje = ""
+    
 
     if sesion:
+        session['cveSesion'] = sesion[0]
+        fechaRegistro = date.today()
+
+        cursor.execute("INSERT INTO Alumno (fechaRegistro, cveGru) OUTPUT INSERTED.cveAlumno VALUES (?, ?)", (fechaRegistro, cveGru))
+
+        session['alumno'] = cursor.fetchone()[0]
+        session['grupo'] = cveGru
+
+        cursor.execute("SELECT COUNT(cveAlumno) FROM Alumno WHERE cveGru = ?", (cveGru,))
+
+        session['numSesion'] = cursor.fetchone()[0]
+
+        conexion.commit()
         cursor.close()
         conexion.close()
+        print("Sesión creada:", dict(session))
         return redirect(url_for('responderEncuesta'))
+    
     else:
         mensaje = "No hay una sesión activa para este grupo"
 
@@ -789,4 +842,130 @@ def validarSesion():
     cursor.close()
     conexion.close()
 
-    return render_template("Encuesta/acceso.html",grupos=grupos,mensaje= mensaje)
+    return render_template("Encuesta/acceso.html",grupos=grupos,mensaje= mensaje)   
+
+@app.route("/guardarRespuestas", methods=['POST'])
+def guardarRespuestas():
+
+    print("Contenido de la sesión:", dict(session))
+
+    if not all(k in session for k in ['alumno', 'grupo', 'cveSesion']):
+        return redirect(url_for('encuesta', mensaje="Acceso denegado"))
+
+    cveAlumno = session['alumno']
+    cveSesion = session['cveSesion']
+    grupo = session['grupo']
+
+    cveAsignacion = request.form.get('materia')
+    cvePro = request.form.get('maestro')
+    comentario = request.form.get('comentario', '').strip()
+
+    if not cveAsignacion or not cvePro or len(comentario) > 500:
+        return redirect(url_for('responderEncuesta',
+                                mensaje="Datos incorrectos"))
+
+    conexion = get_conexion()
+    cursor = conexion.cursor()
+
+    try:
+        # Validar que la sesión siga activa
+        cursor.execute("""
+            SELECT cveSesion FROM Sesiones
+            WHERE cveSesion = ?
+            AND cveGru = ?
+            AND fecha = CAST(GETDATE() AS DATE)
+            AND horaInicio <= CAST(GETDATE() AS TIME)
+            AND horaFin > CAST(GETDATE() AS TIME)
+        """, (cveSesion, grupo))
+
+        if cursor.fetchone() is None:
+            return redirect(url_for('encuesta',
+                                    mensaje="La sesión ha terminado"))
+
+        # Validar la asignación
+        cursor.execute("""
+            SELECT cveAsignacion FROM Asigna
+            WHERE cveAsignacion = ?
+            AND cveGru = ?
+            AND cvePro = ?
+        """, (cveAsignacion, grupo, cvePro))
+
+        if cursor.fetchone() is None:
+            return redirect(url_for('responderEncuesta',
+                                    mensaje="Asignación incorrecta"))
+
+        # Evitar evaluaciones duplicadas
+        cursor.execute("""
+            SELECT cveEvaluacion
+            FROM Evaluacion WITH (UPDLOCK, HOLDLOCK)
+            WHERE cveAsignacion = ?
+            AND cveAlumno = ?
+        """, (cveAsignacion, cveAlumno))
+
+        if cursor.fetchone():
+            return redirect(url_for('responderEncuesta',
+                                    mensaje="Esta asignación ya fue evaluada"))
+
+        # Obtener las preguntas
+        cursor.execute("SELECT cvePre FROM Pregunta")
+        preguntas = cursor.fetchall()
+
+        respuestas = []
+        suma = 0
+
+        # Recuperar las respuestas del formulario
+        for p in preguntas:
+
+            cvePre = p[0]
+            respuesta = request.form.get('p' + str(cvePre))
+
+            if respuesta not in ['5', '6', '7', '8', '9', '10']:
+                return redirect(url_for('responderEncuesta',
+                                        mensaje="Responde todas las preguntas"))
+
+            respuesta = int(respuesta)
+
+            respuestas.append((cvePre, respuesta))
+            suma += respuesta
+
+        # Calcular el promedio
+        if not respuestas:
+            return redirect(url_for('responderEncuesta',
+                                    mensaje="No hay preguntas registradas"))
+
+        promedio = round(suma / len(respuestas), 2)
+
+        # Registrar la evaluación
+        cursor.execute("""
+            INSERT INTO Evaluacion
+            (cveAsignacion, cveSesion, cveAlumno, promPA, comentario)
+            OUTPUT INSERTED.cveEvaluacion
+            VALUES (?, ?, ?, ?, ?)
+        """, (cveAsignacion, cveSesion, cveAlumno, promedio, comentario))
+
+        cveEvaluacion = cursor.fetchone()[0]
+
+        # Registrar el detalle de cada respuesta
+        for cvePre, respuesta in respuestas:
+
+            cursor.execute("""
+                INSERT INTO Detalle_Respuesta
+                (cveEvaluacion, cvePre, respuesta)
+                VALUES (?, ?, ?)
+            """, (cveEvaluacion, cvePre, respuesta))
+
+        conexion.commit()
+        mensaje = "Evaluación guardada correctamente"
+
+    except Exception as e:
+
+        conexion.rollback()
+        print(e)
+        mensaje = "Error al guardar la evaluación"
+
+    finally:
+
+        cursor.close()
+        conexion.close()
+
+    return redirect(url_for('responderEncuesta', mensaje=mensaje))
