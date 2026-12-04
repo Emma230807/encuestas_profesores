@@ -505,27 +505,38 @@ def agregarSesion():
     cursor.close()
     conexion.close()
     return render_template("Sesion/agregarSesion.html",grupos=grupos)
+
 @app.route("/seap/guardarSesion", methods=['POST'])
 def guardarSesion():
-    cveGru=request.form.get('grupo')
-    fecha = date.fromisoformat(request.form.get('fecha'))
-    horaInicio = time.fromisoformat(request.form.get('horaInicio'))
-    horaFin = time.fromisoformat(request.form.get('horaFin'))
+    cveGru=request.form.get('grupo','')
+    fecha=request.form.get('fecha','')
+    horaInicio=request.form.get('horaInicio','')
+    horaFin=request.form.get('horaFin','')
+
     mensaje=""
     conexion=get_conexion()
-    cursor=conexion.cursor()   
+    cursor=conexion.cursor()
+
     cursor.execute("Select * from Grupos")
     grupos=cursor.fetchall()
 
-    if(horaInicio>=horaFin):
-        mensaje="ERROR; La hora de inicio no puede ser mayor que la hora fin"
+    if cveGru=="" or fecha=="" or horaInicio=="" or horaFin=="":
+        mensaje="No puede haber campos vacios"
     else:
-        
-        cursor.execute("Insert into Sesiones(cveGru,fecha,horaInicio,horaFin) values(?,?,?,?)",(cveGru,fecha,horaInicio,horaFin))
-        conexion.commit()
-        mensaje="Sesion registrada correctamnete"
+        fecha=date.fromisoformat(fecha)
+        horaInicio=time.fromisoformat(horaInicio)
+        horaFin=time.fromisoformat(horaFin)
+
+        if horaInicio>=horaFin:
+            mensaje="La hora de inicio debe ser menor que la hora de fin"
+        else:
+            cursor.execute("Insert into Sesiones(cveGru,fecha,horaInicio,horaFin) values(?,?,?,?)",(cveGru,fecha,horaInicio,horaFin))
+            conexion.commit()
+            mensaje="Sesion registrada correctamente"
+
     cursor.close()
-    conexion.close()     
+    conexion.close()
+
     return render_template("Sesion/agregarSesion.html",mensaje=mensaje,grupos=grupos)
         
 
@@ -543,11 +554,11 @@ def gestionSesion():
 
 @app.route("/seap/actualizarRegistro", methods=['POST'])
 def actualizarRegistro():
-    cveSesion = request.form.get('cveSesion', '')
-    cveGru = request.form.get('grupo', '')
-    fecha = request.form.get('fecha', '')
-    horaInicio = request.form.get('horaInicio', '')
-    horaFin = request.form.get('horaFin', '')
+    cveSesion = request.form.get('cveSesion')
+    cveGru = request.form.get('grupo')
+    fecha = request.form.get('fecha')
+    horaInicio = request.form.get('horaInicio')
+    horaFin = request.form.get('horaFin')
 
     conexion = get_conexion()
     cursor = conexion.cursor()
@@ -580,28 +591,35 @@ def actualizarRegistro():
 
 @app.route("/seap/eliminarSesion", methods=['POST'])
 def eliminarSesion():
-    cveSesion = request.form.get('cveSesion', '')
+    cveSesion=request.form.get('cveSesion','')
 
-    conexion = get_conexion()
-    cursor = conexion.cursor()
+    conexion=get_conexion()
+    cursor=conexion.cursor()
 
-    if cveSesion == "":
-        mensaje = "La clave de la sesion no puede estar vacia"
-    else:
-        cursor.execute("DELETE FROM Sesiones WHERE cveSesion=?", (cveSesion,))
+    cursor.execute("Select cveSesion from Evaluacion where cveSesion=?",(cveSesion,))
+    existeE=cursor.fetchone()
+
+    if cveSesion=="":
+        mensaje="La clave de la sesion no puede estar vacia"
+
+    elif existeE is None:
+        cursor.execute("Delete from Sesiones where cveSesion=?",(cveSesion,))
         conexion.commit()
-        mensaje = "Sesion eliminada correctamente"
+        mensaje="Sesion eliminada correctamente"
 
-    cursor.execute("SELECT * FROM Grupos")
-    grupos = cursor.fetchall()
+    else:
+        mensaje="Existe una relacion de la sesion con una evaluacion, elimina esa evaluacion para poder eliminar la sesion"
+
+    cursor.execute("Select * from Grupos")
+    grupos=cursor.fetchall()
 
     cursor.execute("SELECT cveSesion, cveGru, CONVERT(VARCHAR(10), fecha, 23) AS fecha, CONVERT(VARCHAR(5), horaInicio, 108) AS horaInicio, CONVERT(VARCHAR(5), horaFin, 108) AS horaFin FROM Sesiones")
-    sesiones = cursor.fetchall()
+    sesiones=cursor.fetchall()
 
     cursor.close()
     conexion.close()
 
-    return render_template("Sesion/gestionSesion.html", grupos=grupos, sesiones=sesiones, mensaje=mensaje)
+    return render_template("Sesion/gestionSesion.html",grupos=grupos,sesiones=sesiones,mensaje=mensaje)
 
 #---------------Reporte
 @app.route("/seap/generarReporte")
