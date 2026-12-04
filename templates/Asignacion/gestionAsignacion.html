@@ -1,56 +1,123 @@
 <!DOCTYPE html>
 <html lang='es'>
+
 <head>
     <meta charset='utf-8'>
     <meta name='viewport' content='width=device-width, initial-scale=1'>
     <title>Gestion de Asignaciones</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='Estilos/estilos.css') }}">
 </head>
+
 <body>
+     {% if mensaje %}
+    <script>
+        alert("{{mensaje}}")
+    </script>
+    {% endif %}
     <div class="crud">
         <table>
-            <caption>Asignaciones resgistradas</caption>
+            <caption>Asignaciones registradas</caption>
 
             <thead>
                 <tr>
                     <th scope="col">Clave asignacion</th>
+                    <th scope="col">Grupo</th>
                     <th scope="col">Profesor</th>
-                    <th scope="col">Grupo al que imparte clase</th>
-                    <th scope="col">Materia que imparte</th>
+                    <th scope="col">Materia</th>
+                    <th scope="col">Acciones</th>
                 </tr>
             </thead>
 
-            <tbody id="tablaSesiones">
-                 {% for asig in asignasiones %}
+            <tbody id="tablaAsignaciones">
+                {% for asig in asignaciones %}
                 <tr>
                     <td>
                         {{ asig[0] }}
                     </td>
-                    <td>
-                       {{ asig[1] }}
-                    </td>
-                    <td>
-                       {{ asig[2] }}
-                    </td>
-                    <td>
-                       {{ asig[3] }}
 
-                    </td>
                     <td>
-                        <button type="button" onclick="editarMateria(this)">
-                            Editar
-                        </button>
+                        <select name="grupo"
+                            form="formAsignaciones{{ asig[0] }}"
+                            class="grupoAsig" disabled required>
 
-                        <button type="button" onclick="eliminarMateria(this)">
-                            Eliminar
-                        </button>
+                            {% for grupo in grupos %}
+                            <option value="{{ grupo[0] }}"
+                                {% if grupo[0]==asig[1] %} selected {% endif %}>
+                                {{ grupo[0] }}
+                            </option>
+                            {% endfor %}
+
+                        </select>
+                    </td>
+
+                    <td>
+                        <select name="profesor"
+                            form="formAsignaciones{{ asig[0] }}"
+                            class="profesorAsig" disabled required>
+
+                            {% for pro in profesores %}
+                            <option value="{{ pro[0] }}"
+                                {% if pro[0]==asig[2] %} selected {% endif %}>
+                                {{ pro[1] }} {{ pro[2] }} {{ pro[3] }}
+                            </option>
+                            {% endfor %}
+
+                        </select>
+                    </td>
+
+                    <td>
+                        <select name="materia"
+                            form="formAsignaciones{{ asig[0] }}"
+                            class="materiaAsig" disabled required>
+
+                            {% for mat in materias %}
+                            <option value="{{ mat[0] }}"
+                                {% if mat[0]==asig[3] %} selected {% endif %}>
+                                {{ mat[1] }}
+                            </option>
+                            {% endfor %}
+
+                        </select>
+                    </td>
+
+                    <td>
+                        <form id="formAsignaciones{{ asig[0] }}"
+                            action="/seap/actualizarAsig" method="POST">
+
+                            <input type="hidden" name="cveAsignacion"
+                                value="{{ asig[0] }}">
+
+                            <button type="submit"
+                                class="btnGuardar" hidden>Guardar</button>
+
+                            <button type="button"
+                                onclick="editarAsignacion(this)"
+                                class="btnEditar">Editar</button>
+
+                            <button type="button"
+                                class="btnCancelar"
+                                onclick="cancelarAsignacion(this)"
+                                hidden>Cancelar</button>
+
+                        </form>
+
+                        <form action="/seap/eliminarAsig" method="POST"
+                            onsubmit="return confirm('¿Desea eliminar la asignacion?')">
+
+                            <input type="hidden" name="cveAsignacion"
+                                value="{{ asig[0] }}">
+
+                            <button type="submit">Eliminar</button>
+
+                        </form>
                     </td>
                 </tr>
-                {% endfor %}  
+                {% endfor %}
             </tbody>
         </table>
     </div>
 
-  
+    <script src="{{ url_for('static', filename='Scripts/asignaciones.js') }}"></script>
 </body>
+
 </html>

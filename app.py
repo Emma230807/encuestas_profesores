@@ -1,4 +1,4 @@
-from flask import Flask, request, redirect, url_for
+from flask import Flask, request, redirect, url_for,flash
 from flask import render_template
 app = Flask(__name__)
 import mssql_python
@@ -39,23 +39,30 @@ def agregarGrupo():
     return render_template("Grupo/agregarGrupo.html")
 @app.route("/seap/guardarGrupo",methods=['POST'])
 def guardarGrupo():
-    cveGru=request.form.get('cveGru')
-    numAlumnos=int(request.form.get('numAlu'))
+    cveGru=request.form.get('cveGru','')
+    numAlumnos=request.form.get('numAlu','')
     mensaje=""
     conexion=get_conexion()
     cursor=conexion.cursor()
-    cursor.execute('Select * from Grupos where cveGru=?',(cveGru,))
+    cursor.execute("Select * from Grupos where cveGru=?",(cveGru,))
     clave=cursor.fetchone()
-    if(clave is None):
-     cursor.execute("Insert into Grupos(cveGru,numAlumnos)values(?,?)",(cveGru,numAlumnos))
-     conexion.commit()
-     mensaje="Grupo agregado exitosamente"
-     
+    if cveGru=="" or numAlumnos=="":
+        mensaje="No debe de haber campos vacios"
+    elif len(cveGru)!=7:
+        mensaje="La clave debe tener 7 caracteres"
+    elif not numAlumnos.isdigit():
+        mensaje="La cantidad de alumnos solo debe contener numeros"
+    elif int(numAlumnos)<1 or int(numAlumnos)>99:
+        mensaje="La cantidad de alumnos debe estar entre 1 y 99"
+    elif clave is None:
+        cursor.execute("Insert into Grupos(cveGru,numAlumnos) values(?,?)",(cveGru,int(numAlumnos)))
+        conexion.commit()
+        mensaje="Grupo agregado exitosamente"
     else:
-        mensaje="Clave repetida intenta otra" 
+        mensaje="Clave repetida intenta otra"
     cursor.close()
-    conexion.close()     
-    return render_template('Grupo/agregarGrupo.html',mensaje=mensaje)       
+    conexion.close()
+    return render_template("Grupo/agregarGrupo.html",mensaje=mensaje)   
 
 @app.route("/seap/gestionGrupos")
 def gestionGrupos():
@@ -68,31 +75,53 @@ def gestionGrupos():
     return render_template("Grupo/gestionGrupos.html",grupos=grupos)
 @app.route("/seap/actualizarGrupo", methods=['POST'])
 def actualizarGrupo():
-    cveGru=request.form.get('cveGru')
-    numAlumnos=request.form.get('numAlu')
+    cveGru=request.form.get('cveGru','')
+    numAlumnos=request.form.get('numAlu','')
+
     conexion=get_conexion()
     cursor=conexion.cursor()
-    if numAlumnos=="":
+
+    if cveGru=="" or numAlumnos=="":
         mensaje="El campo no puede estar vacio"
+
+    elif not numAlumnos.isdigit():
+        mensaje="El campo solo debe contener numeros"
+
+    elif int(numAlumnos)<1 or int(numAlumnos)>99:
+        mensaje="La cantidad de alumnos debe estar entre 1 y 99"
+
     else:
-        numAlumnos=int(numAlumnos)   
-        cursor.execute("Update Grupos set numAlumnos=? where cveGru=?",(numAlumnos,cveGru,)) 
+        numAlumnos=int(numAlumnos)
+        cursor.execute("Update Grupos set numAlumnos=? where cveGru=?",(numAlumnos,cveGru,))
         conexion.commit()
         mensaje="Grupo actualizado correctamente"
+
     cursor.execute("Select * from Grupos")
     grupos=cursor.fetchall()
+
     cursor.close()
     conexion.close()
-    return render_template("Grupo/gestionGrupos.html",grupos=grupos,mensaje=mensaje)   
+
+    return render_template("Grupo/gestionGrupos.html",grupos=grupos,mensaje=mensaje) 
 
 @app.route("/seap/eliminarGrupo", methods=['POST'])
 def eliminarGrupo():
     cveGru=request.form.get('cveGru')
     conexion=get_conexion()
     cursor=conexion.cursor()
-    cursor.execute("Delete from Grupos where cveGru=?",(cveGru,))
-    conexion.commit()
-    mensaje="Grupo elimando correctamente"
+    cursor.execute("Select cveGru from Sesiones where cveGru=?",(cveGru,))
+    existeS=cursor.fetchone()
+    cursor.execute("Select cveGru from Asigna where cveGru=?",(cveGru,))
+    existeA=cursor.fetchone()
+    if(existeS is None and existeA is None):
+        cursor.execute("Delete from Grupos where cveGru=?",(cveGru,))
+        conexion.commit()
+        mensaje="Grupo elimando correctamente"
+    elif existeS is not None:
+        mensaje="Existe una relacion del grupo con una sesion, Elimina esa sesion para poder eliminar este grupo"
+    else:
+         mensaje="Existe una relacion del grupo con una asignacion, Elimina esa asignacion para poder eliminar este grupo"   
+
     cursor.execute("Select * from Grupos")
     grupos=cursor.fetchall()
     cursor.close()
@@ -105,27 +134,39 @@ def eliminarGrupo():
 @app.route("/seap/agregarProfesor")
 def agregarProfesor():
     return render_template("Profesor/agregarProfesor.html")
+
+
 @app.route("/seap/guardarPro",methods=['POST'])
 def guardarPro():
-    cvePro=request.form.get('clave')
-    nomPro=request.form.get('nombre')
-    apPaterno=request.form.get('apellidoPaterno')
-    apMaterno=request.form.get('apellidoMaterno')
-    correo=request.form.get('correo')
+    cvePro=request.form.get('clave','')
+    nomPro=request.form.get('nombre','')
+    apPaterno=request.form.get('apellidoPaterno','')
+    apMaterno=request.form.get('apellidoMaterno','')
+    correo=request.form.get('correo','')
     mensaje=""
-    conexion=get_conexion()
-    cursor=conexion.cursor()
-    cursor.execute("Select * from Profesor where cvePro=?",(cvePro,))
-    clave=cursor.fetchone()
-    if(clave is None):
-        cursor.execute("Insert into Profesor(cvePro,nomPro,apPaterno,apMaterno,correo)values(?,?,?,?,?)",(cvePro,nomPro,apPaterno,apMaterno,correo))
-        conexion.commit()
-        mensaje="Profesor agregado correctamente"
+
+    if cvePro=="" or nomPro=="" or apPaterno=="" or apMaterno=="" or correo=="":
+        mensaje="No puede haber campos vacios"
+    elif  not cvePro.isdigit():
+        mensaje="La clave solo debe contener numeros"
     else:
-        mensaje="Clave repetida intenta otra"
-    cursor.close()
-    conexion.close()     
-    return render_template("Profesor/agregarProfesor.html",mensaje=mensaje)    
+        conexion=get_conexion()
+        cursor=conexion.cursor()
+
+        cursor.execute("Select * from Profesor where cvePro=?",(cvePro,))
+        clave=cursor.fetchone()
+
+        if clave is None:
+            cursor.execute("Insert into Profesor(cvePro,nomPro,apPaterno,apMaterno,correo) values(?,?,?,?,?)",(cvePro,nomPro,apPaterno,apMaterno,correo))
+            conexion.commit()
+            mensaje="Profesor agregado correctamente"
+        else:
+            mensaje="Clave repetida intenta otra"
+
+        cursor.close()
+        conexion.close()
+
+    return render_template("Profesor/agregarProfesor.html",mensaje=mensaje)  
 
 
 @app.route("/seap/gestionProfesores")
@@ -140,33 +181,47 @@ def gestionProfesores():
 
 @app.route("/seap/actualizarPro",methods=['POST'])
 def actualizarPro():
-    cvePro=request.form.get('cvePro')
-    nomPro=request.form.get('nomPro')
-    apPaterno=request.form.get('apPaterno')
-    apMaterno=request.form.get('apMaterno')
-    correo=request.form.get('correo')
+    cvePro=request.form.get('cvePro','')
+    nomPro=request.form.get('nomPro','')
+    apPaterno=request.form.get('apPaterno','')
+    apMaterno=request.form.get('apMaterno','')
+    correo=request.form.get('correo','')
+
     conexion=get_conexion()
     cursor=conexion.cursor()
+
     if nomPro=="" or apPaterno=="" or apMaterno=="" or correo=="":
         mensaje="No puede haber campos vacios"
+
+    elif not cvePro.isdigit():
+        mensaje="La clave solo debe contener numeros"
+
     else:
-        cursor.execute("Update Profesor set nomPro=?,apPaterno=?,apMaterno=?,correo=? where cvePro=?",(nomPro,apPaterno,apMaterno,correo,cvePro))  
+        cursor.execute("Update Profesor set nomPro=?,apPaterno=?,apMaterno=?,correo=? where cvePro=?",(nomPro,apPaterno,apMaterno,correo,cvePro))
         conexion.commit()
-        mensaje="Profesor actualizado"  
-    cursor.execute("Select cvePro,nomPro,apPaterno,apMaterno, correo from Profesor")
+        mensaje="Profesor actualizado correctamente"
+
+    cursor.execute("Select cvePro,nomPro,apPaterno,apMaterno,correo from Profesor")
     profesores=cursor.fetchall()
+
     cursor.close()
     conexion.close()
-    return render_template("Profesor/gestionProfesores.html",profesores=profesores,mensaje=mensaje)
 
+    return render_template("Profesor/gestionProfesores.html",profesores=profesores,mensaje=mensaje)
 @app.route("/seap/eliminarPro", methods=['POST'])
 def eliminarPro():
     cvePro=request.form.get('cvePro')
     conexion=get_conexion()
     cursor=conexion.cursor()
-    cursor.execute("Delete from Profesor where cvePro=?",(cvePro,))
-    conexion.commit()
-    mensaje="Profesor eliminado"
+    cursor.execute("Select cvePro from Asigna where cvePro=?",(cvePro,))
+    existeA=cursor.fetchone()
+    if existeA is None:
+        cursor.execute("Delete from Profesor where cvePro=?",(cvePro,))
+        conexion.commit()
+        mensaje="Profesor eliminado" 
+    else: 
+        mensaje="Existe una relacion del Profesor con asignacion, elimina esa asignacion para poder eliminar al profesor"
+    cursor.execute("Select cvePro,nomPro,apPaterno,apMaterno,correo from Profesor")
     profesores=cursor.fetchall()
     cursor.close()
     conexion.close()
@@ -179,14 +234,21 @@ def agregarMateria():
     return render_template("Materia/agregarMateria.html")
 @app.route("/seap/guardarMat",methods=['POST'])
 def guardarMat():
-    nomMat=request.form.get('materia')
-    conexion=get_conexion()
-    cursor=conexion.cursor()
-    cursor.execute("Insert into Materia(nomMat) values(?)",(nomMat,))
-    conexion.commit()
-    mensaje="Materia agregada correctamente"
-    cursor.close()
-    conexion.close()
+    nomMat=request.form.get('materia','')
+
+    if nomMat=="":
+        mensaje="El nombre no puede estar vacio"
+    else:
+        conexion=get_conexion()
+        cursor=conexion.cursor()
+
+        cursor.execute("Insert into Materia(nomMat) values(?)",(nomMat,))
+        conexion.commit()
+        mensaje="Materia agregada correctamente"
+
+        cursor.close()
+        conexion.close()
+
     return render_template("Materia/agregarMateria.html",mensaje=mensaje)
 
 @app.route("/seap/gestionMaterias")
@@ -222,9 +284,15 @@ def eliminarMateria():
     cveMat = request.form.get('cveMat')
     conexion = get_conexion()
     cursor = conexion.cursor()
-    cursor.execute("DELETE FROM Materia WHERE cveMat=?", (cveMat,))
-    conexion.commit()
-    mensaje = "Materia eliminada correctamente"
+    cursor.execute("Select cveMat from Asigna where cveMat=?",(cveMat,))
+    existeA=cursor.fetchone()
+    if existeA is None:
+        cursor.execute("DELETE FROM Materia WHERE cveMat=?", (cveMat,))
+        conexion.commit()
+        mensaje = "Materia eliminada correctamente"
+    else:
+        mensaje="Existe una relacion de la materia con asignacion elimina ese registro para eliminar esta materia "    
+    
     cursor.execute("SELECT * FROM Materia")
     materias = cursor.fetchall()
     cursor.close()
@@ -268,14 +336,75 @@ def guardarAsig():
     return render_template("Asignacion/agregarAsignacion.html",mensaje=mensaje,profesores=profesores,grupos=grupos,materias=materias)
 
 @app.route("/seap/gestionAsignacion")
-def gestionAsignacion():
+def gestionAsignacion(mensaje=""):
     conexion=get_conexion()
     cursor=conexion.cursor()
-    cursor.execute("select  a.cveAsignacion, CONCAT(p.nomPro,' ',p.apPaterno,' ',p.apMaterno,' ') as nombreCompleto, a.cveGru, m.nomMat from Asigna as a inner join Profesor as p on a.cvePro=p.cvePro inner join Materia as m on a.cveMat=m.cveMat")
-    asignasiones=cursor.fetchall()
+
+    cursor.execute("Select cveGru from Grupos")
+    grupos=cursor.fetchall()
+
+    cursor.execute("Select cvePro,nomPro,apPaterno,apMaterno from Profesor")
+    profesores=cursor.fetchall()
+
+    cursor.execute("Select cveMat,nomMat from Materia")
+    materias=cursor.fetchall()
+
+    cursor.execute("Select cveAsignacion,cveGru,cvePro,cveMat from Asigna")
+    asignaciones=cursor.fetchall()
+
     cursor.close()
     conexion.close()
-    return render_template("Asignacion/gestionAsignacion.html",asignasiones=asignasiones)
+
+    return render_template("Asignacion/gestionAsignacion.html",
+                           asignaciones=asignaciones,
+                           grupos=grupos,
+                           profesores=profesores,
+                           materias=materias,
+                           mensaje=mensaje)
+
+@app.route("/seap/actualizarAsig", methods=['POST'])
+def actualizarAsig():
+    cveAsignacion=request.form.get('cveAsignacion','')
+    cvePro=request.form.get('profesor','')
+    cveGru=request.form.get('grupo','')
+    cveMat=request.form.get('materia','')
+
+    conexion=get_conexion()
+    cursor=conexion.cursor()
+
+    if cveAsignacion=="" or cvePro=="" or cveGru=="" or cveMat=="":
+        mensaje="No puede haber campos vacios"
+    else:
+        cursor.execute("UPDATE Asigna SET cvePro=?, cveGru=?, cveMat=? WHERE cveAsignacion=?",
+                       (cvePro,cveGru,cveMat,cveAsignacion))
+        conexion.commit()
+        mensaje="Asignacion actualizada correctamente"
+
+    cursor.close()
+    conexion.close()
+
+    return gestionAsignacion(mensaje)
+
+@app.route("/seap/eliminarAsig", methods=['POST'])
+def eliminarAsig():
+    cveAsignacion=request.form.get('cveAsignacion')
+    conexion=get_conexion()
+    cursor=conexion.cursor()
+
+    cursor.execute("Select cveAsignacion from Evaluacion where cveAsignacion=?",(cveAsignacion,))
+    existeE=cursor.fetchone()
+
+    if existeE is None:
+        cursor.execute("Delete from Asigna where cveAsignacion=?",(cveAsignacion,))
+        conexion.commit()
+        mensaje="Asignacion eliminada correctamente"
+    else:
+        mensaje="Existe una relacion de la asignacion con una evaluacion, elimina esa evaluacion para poder eliminar esta asignacion"
+
+    cursor.close()
+    conexion.close()
+
+    return gestionAsignacion(mensaje)
 #---------------Pregunta
 @app.route("/seap/agregarPregunta")
 def agregarPregunta():
@@ -283,14 +412,19 @@ def agregarPregunta():
 @app.route("/seap/guardarPre", methods=['POST'])
 def guardarPre():
     pregunta=request.form.get('pregunta')
-    conexion=get_conexion()
-    cursor=conexion.cursor()
-    cursor.execute("Insert into Pregunta(pregunta) values(?)",(pregunta,))
-    conexion.commit()
-    mensaje="Pregunta agregada correctamente"
-    cursor.close()
-    conexion.close()
+    if pregunta=="":
+        mensaje="La pregunta no puede estar vacia"
+    else:
+         conexion=get_conexion()
+         cursor=conexion.cursor()
+         cursor.execute("Insert into Pregunta(pregunta) values(?)",(pregunta,))
+         conexion.commit()
+         mensaje="Pregunta agregada correctamente"
+         cursor.close()
+         conexion.close()
     return render_template("Pregunta/agregarPregunta.html",mensaje=mensaje)
+
+   
 
 
 @app.route("/seap/gestionPreguntas")
@@ -321,18 +455,28 @@ def actualizarPre():
     conexion.close()
     return render_template("Pregunta/gestionPreguntas.html",preguntas=preguntas,mensaje=mensaje)
 
-@app.route("/seap/eliminarPre",methods=['POST'])   
+@app.route("/seap/eliminarPre", methods=['POST'])
 def eliminarPre():
     cvePre=request.form.get('cvePre')
-    conexion = get_conexion()
-    cursor = conexion.cursor()
-    cursor.execute("DELETE FROM Pregunta WHERE cvePre=?", (cvePre,))    
-    mensaje="Pregunta eliminada correctamente"
-    conexion.commit()
+    conexion=get_conexion()
+    cursor=conexion.cursor()
+
+    cursor.execute("Select cvePre from Detalle_Respuesta where cvePre=?",(cvePre,))
+    existeR=cursor.fetchone()
+
+    if existeR is None:
+        cursor.execute("Delete from Pregunta where cvePre=?",(cvePre,))
+        conexion.commit()
+        mensaje="Pregunta eliminada correctamente"
+    else:
+        mensaje="Existe una relacion de la pregunta con una respuesta, elimina esa respuesta para poder eliminar la pregunta"
+
     cursor.execute("Select * from Pregunta")
     preguntas=cursor.fetchall()
+
     cursor.close()
     conexion.close()
+
     return render_template("Pregunta/gestionPreguntas.html",preguntas=preguntas,mensaje=mensaje)
     
 
