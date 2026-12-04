@@ -1,5 +1,10 @@
 from flask import Flask, request, redirect, url_for,flash,session
 from flask import render_template
+import smtplib
+import ssl
+from email.message import EmailMessage
+import correo_config
+
 app = Flask(__name__)
 
 app.secret_key = "clave_encuestas"
@@ -623,7 +628,7 @@ def eliminarSesion():
 
 #---------------Reporte
 @app.route("/seap/generarReporte")
-def generarReporte():
+def generarReporte(mensaje=""):
     conexion=get_conexion()
     cursor=conexion.cursor()
     cursor.execute("Select cveGru from Grupos")
@@ -634,7 +639,7 @@ def generarReporte():
     materias=cursor.fetchall()
     cursor.close()
     conexion.close()
-    return render_template("Reporte/generarReporte.html",grupos=grupos,profesores=profesores,materias=materias)
+    return render_template("Reporte/generarReporte.html",grupos=grupos,profesores=profesores,materias=materias,mensaje=mensaje)
 
 @app.route("/seap/reportePDF")
 def reportePDF():
@@ -647,6 +652,58 @@ def reportePDF():
     pdf=construir_pdf(datos)
     return send_file(pdf,mimetype="application/pdf",download_name="reporte_%s.pdf" % grupo)
 
+def enviar_correo(destino, asunto, cuerpo, pdf_bytes, nombre_pdf):
+    msg = EmailMessage()
+    msg["From"] = correo_config.REMITENTE
+    msg["To"] = destino
+    msg["Subject"] = asunto
+    msg.set_content(cuerpo)
+    msg.add_attachment(pdf_bytes, maintype="application", subtype="pdf", filename=nombre_pdf)
+
+    contexto = ssl.create_default_context()
+    with smtplib.SMTP_SSL(correo_config.SERVIDOR, correo_config.PUERTO, context=contexto) as servidor:
+        servidor.login(correo_config.REMITENTE, correo_config.CLAVE)
+        servidor.send_message(msg)
+
+@app.route("/seap/enviarReporte", methods=['POST'])
+def enviarReporte():
+    grupo=request.form.get('grupo','')
+    profesor=request.form.get('profesor','')
+    materia=request.form.get('materia','')
+
+    if grupo=="" or profesor=="" or materia=="":
+        return generarReporte("Selecciona grupo, profesor y materia")
+
+    conexion=get_conexion()
+    cursor=conexion.cursor()
+    cursor.execute("Select correo from Profesor where cvePro=?",(profesor,))
+    fila=cursor.fetchone()
+    cursor.close()
+    conexion.close()
+
+    if fila is None or not fila[0]:
+        return generarReporte("El profesor no tiene un correo registrado")
+
+    datos=obtener_datos_reporte(grupo,profesor,materia)
+    if not datos["alumnos"]:
+        return generarReporte("Todavia no hay evaluaciones registradas para esta asignacion")
+
+    pdf=construir_pdf(datos).getvalue()
+    cuerpo=("Estimado(a) %s:\n\n"
+            "Se adjunta el reporte de evaluacion de la materia %s del grupo %s.\n\n"
+            "Universidad Tecnologica del Norte de Guanajuato"
+            % (datos["profesor"],datos["materia"],grupo))
+
+    try:
+        enviar_correo(fila[0],"Reporte de evaluacion - %s" % datos["materia"],cuerpo,pdf,"reporte_%s.pdf" % grupo)
+        mensaje="Reporte enviado correctamente a %s" % fila[0]
+    except smtplib.SMTPAuthenticationError:
+        mensaje="No se pudo iniciar sesion con el correo remitente, revisa correo_config.py"
+    except Exception as e:
+        print(e)
+        mensaje="No se pudo enviar el correo"
+
+    return generarReporte(mensaje)
 def obtener_datos_reporte(grupo, profesor, materia):
     conexion=get_conexion()
     cursor=conexion.cursor()

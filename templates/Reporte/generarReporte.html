@@ -11,6 +11,12 @@
 <body>
     <h1>Reporte de evaluación</h1>
 
+    {% if mensaje %}
+        <script>
+            alert("{{mensaje}}")
+        </script>
+    {% endif %}
+
     <form id="reporteFormulario" method="get" action="{{ url_for('reportePDF') }}" target="_blank">
 
         <label for="grupo">Grupo:</label><br><br>
@@ -41,11 +47,8 @@
         <br><br>
 
         <button type="submit">Generar reporte</button>
+        <button type="submit" formaction="{{ url_for('enviarReporte') }}" formmethod="post" formtarget="_self">Enviar al profesor</button>
     </form>
 
-    <hr>
-
-    <button type="button" onclick="alert('Se implementará cuando se conecte el envío por correo')">Enviar al profesor</button>
-</body>
-
+   
 </html>
